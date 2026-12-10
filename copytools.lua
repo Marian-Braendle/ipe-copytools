@@ -35,8 +35,8 @@ local function dump(t, max_level, cur_level)
     if type(t) == "table" and cur_level <= max_level then
         local s = "{\n"
         for k, v in pairs(t) do
-            if type(k) ~= "number" then k = "\"" .. k .. "\"" end
-            s = s ..  string.rep(" ", cur_level * INDENT) .. "[" .. k .. "] = " .. dump(v, max_level, cur_level + 1) .. ",\n"
+            local key = (type(k) == "number") and tostring(k) or ("\"" .. tostring(k) .. "\"")
+            s = s ..  string.rep(" ", cur_level * INDENT) .. "[" .. key .. "] = " .. dump(v, max_level, cur_level + 1) .. ",\n"
         end
         return s .. string.rep(" ", (cur_level - 1) * INDENT) .. "}"
     else
@@ -291,7 +291,7 @@ function CIRCPATTERNTOOL:showMenu()
         self.model.ui:update(false) -- Update tool
     elseif item == "action_set_posAngle" then
         local x = tonumber(self.model:getString("Enter angle between instances in degrees") or -1)
-        if x == nil or x < 0 then return end
+        if x == nil or x <= 0 then return end
         self.posAngle = x
         self:updatePosTrafos()
         self:setCopyShape()
@@ -658,9 +658,12 @@ local function calcPathPosTrafos(lenTable, n, posDist, fixedRot)
     end
     for i = 0, n - 1 do
         local globalDist = (n > 1) and i * posDist or 0
-        if globalDist > lenTable.total then
+        -- Allow for floating-point rounding, otherwise the instance at the end of an open path can get lost
+        local eps = 1e-9 * math.max(1, lenTable.total)
+        if globalDist > lenTable.total + eps then
             return posTrafos
         end
+        globalDist = math.min(globalDist, lenTable.total)
         while curSeg < #lenTable and lenTable[curSeg].start + lenTable[curSeg].len < globalDist do
             curSeg = curSeg + 1
         end
@@ -874,7 +877,7 @@ function PATHPATTERNTOOL:showMenu()
             self.nInstances = tonumber(str)
         elseif item == "action_set_posDistance" then
             local x = tonumber(self.model:getString("Enter distance between instances in pts") or -1)
-            if x == nil or x < 0 then return end
+            if x == nil or x <= 0 then return end
             self.posDist = x
         elseif item == "action_set_posDistribute" then
             self.posDist = -1;
